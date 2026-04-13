@@ -307,15 +307,19 @@ def main():
         threading.Thread(target=tarea, daemon=True).start()
 
     def finalizar_ok(resultado):
-        root.withdraw()
         eslabones_nuevos = resultado["eslabones"]
         meds_nuevos      = resultado["medicamentos"]
+
+        root.lift()
+        root.attributes("-topmost", True)
+        root.focus_force()
 
         if eslabones_nuevos == 0 and meds_nuevos == 0:
             messagebox.showinfo(
                 "Sin novedades",
                 "No hay nada para actualizar.\n"
                 "Todos los registros del catálogo ya estaban cargados en la base de datos.",
+                parent=root,
             )
         else:
             messagebox.showinfo(
@@ -323,6 +327,7 @@ def main():
                 f"Catálogo PAMI importado correctamente.\n\n"
                 f"  Medicamentos nuevos insertados : {meds_nuevos:,}\n"
                 f"  Eslabones nuevos insertados    : {eslabones_nuevos:,}",
+                parent=root,
             )
         root.destroy()
         sys.exit(0)

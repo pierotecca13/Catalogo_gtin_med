@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(find /c/Desarrollos/catalogo_gtin_med -name .env* -o -name *env* -type f)"
+    ]
+  }
+}
