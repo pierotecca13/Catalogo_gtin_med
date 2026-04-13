@@ -1,0 +1,71 @@
+Importación Masiva — 2026-04-13 16:41:48
+==========================================
+
+[1/12] DB: vf_luley @ 172.16.2.171:3306
+  Eslabones nuevos   : 0
+  Medicamentos nuevos: 0
+  Estado: OK (sin novedades)
+
+[2/12] DB: vf_luley-red @ 172.16.2.171:3306
+  Eslabones nuevos   : 0
+  Medicamentos nuevos: 0
+  Estado: OK (sin novedades)
+
+[3/12] DB: vf_audifarm_red @ 172.16.2.171:3306
+  Eslabones nuevos   : 0
+  Medicamentos nuevos: 0
+  Estado: OK (sin novedades)
+
+[4/12] DB: vf_vors @ 172.16.2.171:3306
+  Eslabones nuevos   : 0
+  Medicamentos nuevos: 0
+  Estado: OK (sin novedades)
+
+[5/12] DB: vf_vors_red @ 172.16.2.171:3306
+  Eslabones nuevos   : 0
+  Medicamentos nuevos: 0
+  Estado: OK (sin novedades)
+
+[6/12] DB: vf_provifar_red @ 172.16.2.171:3306
+  Eslabones nuevos   : 0
+  Medicamentos nuevos: 0
+  Estado: OK (sin novedades)
+
+[7/12] DB: vf_quinor @ 172.16.2.171:3306
+  Eslabones nuevos   : 0
+  Medicamentos nuevos: 0
+  Estado: OK (sin novedades)
+
+[8/12] DB: vf_sanmiguel @ 172.16.2.171:3306
+  Eslabones nuevos   : 0
+  Medicamentos nuevos: 0
+  Estado: OK (sin novedades)
+
+[9/12] DB: vf_drogueriaplaza @ 172.16.2.171:3306
+  Eslabones nuevos   : 0
+  Medicamentos nuevos: 0
+  Estado: OK (sin novedades)
+
+[10/12] DB: vf_asarfarma @ 172.16.2.171:3306
+  Eslabones nuevos   : 0
+  Medicamentos nuevos: 0
+  Estado: OK (sin novedades)
+
+[11/12] DB: vf_audifarm @ 172.16.1.3:3306
+  Eslabones nuevos   : 0
+  Medicamentos nuevos: 0
+  Estado: OK (sin novedades)
+
+[12/12] DB: vf_provifar @ 172.16.1.3:3306
+  Eslabones nuevos   : 0
+  Medicamentos nuevos: 0
+  Estado: OK (sin novedades)
+
+==========================================
+RESUMEN FINAL
+  Conexiones procesadas    : 12
+  Exitosas                 : 12
+  Con error                : 0
+  Total eslabones nuevos   : 0
+  Total medicamentos nuevos: 0
+  Log guardado en: C:\Desarrollos\catalogo_gtin_med\logs\importacion_masiva_20260413_164829.log

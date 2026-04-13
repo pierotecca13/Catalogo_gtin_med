@@ -7,11 +7,95 @@ from io import BytesIO
 import re
 import sys
 import threading
+import os
+import datetime
 
 BASE_URL    = "https://trazabilidad.pami.org.ar"
 URL_PAGINA  = f"{BASE_URL}/trazamed/consultaCatalogoByGTIN.tz"
 URL_AU      = f"{BASE_URL}/trazamed/zkau"
 BATCH_SIZE  = 500
+
+
+# ---------------------------------------------------------------------------
+# Lectura de conexiones desde .env
+# ---------------------------------------------------------------------------
+
+def leer_env():
+    """
+    Lee el archivo .env ubicado junto al script.
+    Soporta múltiples bloques de conexión separados por líneas en blanco.
+    Retorna una lista de dicts con claves: host, port, user, password, database.
+    Lanza FileNotFoundError si el archivo no existe.
+    Retorna lista vacía si no hay bloques válidos.
+    """
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    env_path   = os.path.join(script_dir, ".env")
+
+    if not os.path.exists(env_path):
+        raise FileNotFoundError(f"No se encontró el archivo .env en: {env_path}")
+
+    with open(env_path, encoding="utf-8") as f:
+        lines = [line.rstrip() for line in f]
+
+    # Separar en bloques por líneas en blanco
+    raw_blocks = []
+    current = []
+    for line in lines:
+        if line == "":
+            if current:
+                raw_blocks.append(current)
+                current = []
+        elif not line.startswith("#"):
+            current.append(line)
+    if current:
+        raw_blocks.append(current)
+
+    KEY_MAP = {
+        "DB_HOST":     "host",
+        "DB_PORT":     "port",
+        "DB_USER":     "user",
+        "DB_PASSWORD": "password",
+        "DB_NAME":     "database",
+    }
+    REQUIRED = set(KEY_MAP.values())
+
+    conexiones = []
+    for block in raw_blocks:
+        parsed = {}
+        for line in block:
+            if "=" not in line:
+                continue
+            k, _, v = line.partition("=")
+            env_key = k.strip().upper()
+            if env_key in KEY_MAP:
+                parsed[KEY_MAP[env_key]] = v.strip()
+        if REQUIRED.issubset(parsed.keys()):
+            conexiones.append(parsed)
+
+    return conexiones
+
+
+# ---------------------------------------------------------------------------
+# Escritura de log
+# ---------------------------------------------------------------------------
+
+def escribir_log(lineas, script_dir):
+    """
+    Crea la carpeta logs/ junto al script (si no existe) y escribe el log.
+    Retorna la ruta absoluta del archivo generado.
+    """
+    logs_dir  = os.path.join(script_dir, "logs")
+    os.makedirs(logs_dir, exist_ok=True)
+
+    timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    filename  = f"importacion_masiva_{timestamp}.log"
+    filepath  = os.path.join(logs_dir, filename)
+
+    with open(filepath, "w", encoding="utf-8") as f:
+        f.write("\n".join(lineas))
+        f.write("\n")
+
+    return filepath
 
 
 # ---------------------------------------------------------------------------
@@ -216,7 +300,7 @@ def main():
     root.resizable(False, False)
 
     root.update_idletasks()
-    w, h = 420, 340
+    w, h = 480, 340
     x = (root.winfo_screenwidth() - w) // 2
     y = (root.winfo_screenheight() - h) // 2
     root.geometry(f"{w}x{h}+{x}+{y}")
@@ -249,11 +333,13 @@ def main():
     btn_frame.grid(row=len(campos) + 1, column=0, columnspan=2, pady=(15, 0))
     btn_importar = ttk.Button(btn_frame, text="Conectar e Importar")
     btn_importar.pack(side=tk.LEFT, padx=5)
+    btn_masiva = ttk.Button(btn_frame, text="Importación Masiva")
+    btn_masiva.pack(side=tk.LEFT, padx=5)
     btn_cancelar = ttk.Button(btn_frame, text="Cancelar")
     btn_cancelar.pack(side=tk.LEFT, padx=5)
 
     # Label de estado (oculto hasta que arranca el proceso)
-    lbl_estado = ttk.Label(frame, text="", foreground="gray", wraplength=360, justify="center")
+    lbl_estado = ttk.Label(frame, text="", foreground="gray", wraplength=420, justify="center")
     lbl_estado.grid(row=len(campos) + 2, column=0, columnspan=2, pady=(12, 0))
 
     # ── Lógica ─────────────────────────────────────────────────────────────
@@ -264,6 +350,7 @@ def main():
         for entry in entries.values():
             entry.config(state=state)
         btn_importar.config(state=state)
+        btn_masiva.config(state=state)
         btn_cancelar.config(state=state)
 
     def actualizar_estado(texto: str):
@@ -337,7 +424,172 @@ def main():
         actualizar_estado("")
         messagebox.showerror("Error durante la importación", str(err), parent=root)
 
+    def _fallar_descarga(err):
+        set_procesando(False)
+        actualizar_estado("")
+        messagebox.showerror(
+            "Error al descargar catálogo",
+            f"No se pudo descargar el Excel de PAMI. "
+            f"No se procesó ninguna conexión.\n\n{err}",
+            parent=root,
+        )
+
+    def _finalizar_masiva(n_total, errores, total_eslabones, total_meds, log_path):
+        set_procesando(False)
+        actualizar_estado("")
+
+        root.lift()
+        root.attributes("-topmost", True)
+        root.focus_force()
+
+        if errores == n_total:
+            messagebox.showerror(
+                "Importación Masiva fallida",
+                f"Todas las {n_total} conexiones fallaron.\n"
+                f"Revise el log para más detalles.\n\n"
+                f"Log: {log_path}",
+                parent=root,
+            )
+        elif errores > 0:
+            messagebox.showwarning(
+                "Importación Masiva completada con errores",
+                f"Se procesaron {n_total} conexiones.\n"
+                f"  Exitosas  : {n_total - errores}\n"
+                f"  Con error : {errores}\n\n"
+                f"  Total medicamentos nuevos : {total_meds:,}\n"
+                f"  Total eslabones nuevos    : {total_eslabones:,}\n\n"
+                f"Log: {log_path}",
+                parent=root,
+            )
+        else:
+            messagebox.showinfo(
+                "Importación Masiva completada",
+                f"Se procesaron {n_total} conexiones exitosamente.\n\n"
+                f"  Total medicamentos nuevos : {total_meds:,}\n"
+                f"  Total eslabones nuevos    : {total_eslabones:,}\n\n"
+                f"Log: {log_path}",
+                parent=root,
+            )
+
+    def iniciar_importacion_masiva():
+        script_dir = os.path.dirname(os.path.abspath(__file__))
+
+        try:
+            conexiones = leer_env()
+        except FileNotFoundError as e:
+            messagebox.showerror(
+                "Error de configuración",
+                f"No se encontró el archivo .env.\n\n{e}",
+                parent=root,
+            )
+            return
+
+        if not conexiones:
+            messagebox.showerror(
+                "Error de configuración",
+                "El archivo .env existe pero no contiene conexiones válidas.\n"
+                "Verifique que cada bloque tenga las 5 claves requeridas:\n"
+                "DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME",
+                parent=root,
+            )
+            return
+
+        set_procesando(True)
+        n_total = len(conexiones)
+        actualizar_estado(f"Procesando masivamente... (0/{n_total} conexiones)")
+
+        def tarea():
+            total_eslabones = 0
+            total_meds      = 0
+            errores         = 0
+
+            log_lines = [
+                f"Importación Masiva — {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
+                "=" * 42,
+                "",
+            ]
+
+            # Descargar el Excel una sola vez
+            try:
+                root.after(0, lambda: actualizar_estado(
+                    f"Descargando catálogo desde PAMI... (0/{n_total} conexiones)"
+                ))
+                file_obj = descargar_excel()
+
+                root.after(0, lambda: actualizar_estado("Procesando archivo Excel..."))
+                filas = leer_excel(file_obj)
+            except Exception as e:
+                root.after(0, lambda err=e: _fallar_descarga(err))
+                return
+
+            # Procesar cada conexión
+            for idx, datos in enumerate(conexiones, start=1):
+                label = f"[{idx}/{n_total}] DB: {datos['database']} @ {datos['host']}:{datos['port']}"
+                root.after(0, lambda lbl=label, i=idx: actualizar_estado(
+                    f"Procesando masivamente... ({i}/{n_total} conexiones)\n{lbl}"
+                ))
+
+                log_lines.append(label)
+                conn = None
+                try:
+                    conn = conectar_db(datos)
+                    resultado = importar(conn, filas)
+                    conn.close()
+                    conn = None
+
+                    eslabones_nuevos = resultado["eslabones"]
+                    meds_nuevos      = resultado["medicamentos"]
+                    total_eslabones += eslabones_nuevos
+                    total_meds      += meds_nuevos
+
+                    estado_str = "OK" if (eslabones_nuevos or meds_nuevos) else "OK (sin novedades)"
+                    log_lines.append(f"  Eslabones nuevos   : {eslabones_nuevos}")
+                    log_lines.append(f"  Medicamentos nuevos: {meds_nuevos}")
+                    log_lines.append(f"  Estado: {estado_str}")
+
+                except Exception as e:
+                    if conn:
+                        try:
+                            conn.close()
+                        except Exception:
+                            pass
+                    errores += 1
+                    log_lines.append(f"  Error: {e}")
+                    log_lines.append("  Estado: ERROR")
+
+                log_lines.append("")
+
+            # Resumen en el log
+            log_lines += [
+                "=" * 42,
+                "RESUMEN FINAL",
+                f"  Conexiones procesadas    : {n_total}",
+                f"  Exitosas                 : {n_total - errores}",
+                f"  Con error                : {errores}",
+                f"  Total eslabones nuevos   : {total_eslabones}",
+                f"  Total medicamentos nuevos: {total_meds}",
+            ]
+
+            try:
+                # Calcular la ruta antes de escribir para incluirla en el log
+                logs_dir  = os.path.join(script_dir, "logs")
+                timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+                log_path  = os.path.join(logs_dir, f"importacion_masiva_{timestamp}.log")
+                log_lines.append(f"  Log guardado en: {log_path}")
+                os.makedirs(logs_dir, exist_ok=True)
+                with open(log_path, "w", encoding="utf-8") as f:
+                    f.write("\n".join(log_lines) + "\n")
+            except Exception as e:
+                log_path = f"(No se pudo escribir el log: {e})"
+
+            root.after(0, lambda: _finalizar_masiva(
+                n_total, errores, total_eslabones, total_meds, log_path
+            ))
+
+        threading.Thread(target=tarea, daemon=True).start()
+
     btn_importar.config(command=iniciar_importacion)
+    btn_masiva.config(command=iniciar_importacion_masiva)
     btn_cancelar.config(command=cancelar)
     root.protocol("WM_DELETE_WINDOW", cancelar)
 

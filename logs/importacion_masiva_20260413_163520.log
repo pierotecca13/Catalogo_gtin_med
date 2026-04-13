@@ -1,0 +1,25 @@
+Importación Masiva — 2026-04-13 16:33:47
+==========================================
+
+[1/3] DB: vf_luley @ 172.16.2.171:3306
+  Eslabones nuevos   : 0
+  Medicamentos nuevos: 0
+  Estado: OK (sin novedades)
+
+[2/3] DB: vf_luley1 @ 172.16.2.171:3306
+  Error: 1049 (42000): Unknown database 'vf_luley1'
+  Estado: ERROR
+
+[3/3] DB: vf_luley-red @ 172.16.2.171:3306
+  Eslabones nuevos   : 0
+  Medicamentos nuevos: 0
+  Estado: OK (sin novedades)
+
+==========================================
+RESUMEN FINAL
+  Conexiones procesadas    : 3
+  Exitosas                 : 2
+  Con error                : 1
+  Total eslabones nuevos   : 0
+  Total medicamentos nuevos: 0
+  Log guardado en: C:\Desarrollos\catalogo_gtin_med\logs\importacion_masiva_20260413_163520.log
